@@ -10,20 +10,23 @@ internal class DustParticleController : IInitializable
 {
     private readonly ParticleConfig config;
     private readonly ICoroutineStarter coroutineStarter;
-    private readonly string dustParticlesName;
     
-    private DustParticleController(ParticleConfig config, ICoroutineStarter coroutineStarter, [InjectOptional] EnvironmentSceneSetupData? environmentData)
+    private DustParticleController(
+        ParticleConfig config,
+        ICoroutineStarter coroutineStarter,
+        [InjectOptional] EnvironmentSceneSetupData? environmentData)
     {
         this.config = config;
         this.coroutineStarter = coroutineStarter;
-        dustParticlesName = environmentData == null ? "DustPS" : environmentData.environmentInfo.serializedName switch
+        dustParticlesName = environmentData?.environmentSerializedName switch
         {
             "BritneyEnvironment" => "DustBritney",
             _ => "DustPS"
         };
     }
 
-    private ParticleSystem? dustPS;
+    private static string? dustParticlesName;
+    private static ParticleSystem? dustPS;
 
     public void Initialize()
     {
@@ -31,13 +34,17 @@ internal class DustParticleController : IInitializable
         coroutineStarter.StartCoroutine(InitializeCoroutine());
     }
 
+    private static readonly float StartTime = Time.time;
+    private readonly WaitUntil waitForParticleSystem = new(() =>
+    {
+        dustPS = Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None)
+            .FirstOrDefault(p => p.name == dustParticlesName);
+        return dustPS != null || Time.time - StartTime >= 1f;
+    });
+    
     private IEnumerator InitializeCoroutine()
     {
-        yield return new WaitUntil(() =>
-        {
-            dustPS = Object.FindObjectsOfType<ParticleSystem>().FirstOrDefault(p => p.name == dustParticlesName);
-            return dustPS != null;
-        });
+        yield return waitForParticleSystem;
         if (dustPS != null) dustPS.gameObject.SetActive(config.DustParticles);
     }
 }
